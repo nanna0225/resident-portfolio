@@ -55,31 +55,36 @@ export function PatientRecordsList({ records, residents }: Props) {
     });
   }
 
-  if (records.length === 0) {
-    return (
-      <div className="text-center py-16 text-muted-foreground text-sm">
-        <FileSpreadsheet className="h-10 w-10 mx-auto mb-3 opacity-30" />
-        <p>수술환자기록이 없습니다.</p>
-        <p className="text-xs mt-1">상단 추가 버튼으로 첫 기록을 입력하세요.</p>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
-      {/* Export 버튼 */}
+      {/* Export 버튼 — 항상 표시 */}
       <div className="flex justify-end">
         <Button
           variant="outline"
           size="sm"
           onClick={handleExcelExport}
-          disabled={isPending}
+          disabled={isPending || records.length === 0}
           className="gap-2"
+          title={records.length === 0 ? "기록이 없습니다" : undefined}
         >
           <Download className="h-4 w-4" />
           Excel 내보내기 (.xlsx)
+          {records.length > 0 && (
+            <span className="ml-1 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+              {records.length}건
+            </span>
+          )}
         </Button>
       </div>
+
+      {/* 빈 상태 */}
+      {records.length === 0 && (
+        <div className="text-center py-16 text-muted-foreground text-sm">
+          <FileSpreadsheet className="h-10 w-10 mx-auto mb-3 opacity-30" />
+          <p>수술환자기록이 없습니다.</p>
+          <p className="text-xs mt-1">상단 추가 버튼으로 첫 기록을 입력하세요.</p>
+        </div>
+      )}
 
       {/* 기록 카드 목록 */}
       <div className="space-y-3">

@@ -316,16 +316,39 @@ export const neonAdapter: SheetsAdapter = {
   },
 
   // ── Surgery Patient Records ────────────────────────────────────
-  async getPatientRecords(_filters?: PatientRecordFilters) {
-    // DB schema 확장 전까지 빈 배열 반환 (mock 모드 사용 권장)
-    return [] as SurgeryPatientRecord[];
+  async getPatientRecords(filters?: PatientRecordFilters) {
+    const db = getNeonDb();
+    const conditions = [];
+    if (filters?.residentId) conditions.push(eq(schema.surgeryPatientRecords.residentId, filters.residentId));
+    if (filters?.startDate) conditions.push(gte(schema.surgeryPatientRecords.surgeryDate, filters.startDate));
+    if (filters?.endDate) conditions.push(lte(schema.surgeryPatientRecords.surgeryDate, filters.endDate));
+    if (filters?.yearOfTraining) conditions.push(eq(schema.surgeryPatientRecords.yearOfTraining, filters.yearOfTraining));
+    const rows = conditions.length > 0
+      ? await db.select().from(schema.surgeryPatientRecords).where(and(...conditions)).orderBy(desc(schema.surgeryPatientRecords.surgeryDate))
+      : await db.select().from(schema.surgeryPatientRecords).orderBy(desc(schema.surgeryPatientRecords.surgeryDate));
+    return rows as unknown as SurgeryPatientRecord[];
   },
-  async getPatientRecordById(_id) { return null; },
+  async getPatientRecordById(id) {
+    const db = getNeonDb();
+    const rows = await db.select().from(schema.surgeryPatientRecords).where(eq(schema.surgeryPatientRecords.recordId, id));
+    return (rows[0] as unknown as SurgeryPatientRecord) ?? null;
+  },
   async createPatientRecord(data) {
-    return { ...data, recordId: `spr-${uid()}`, createdAt: now() } as SurgeryPatientRecord;
+    const db = getNeonDb();
+    const record = { ...data, recordId: `spr-${uid()}`, createdAt: now() };
+    await db.insert(schema.surgeryPatientRecords).values(record as never);
+    return record as unknown as SurgeryPatientRecord;
   },
-  async updatePatientRecord(_id, _data) { throw new Error("Not implemented in neonAdapter"); },
-  async deletePatientRecord(_id) {},
+  async updatePatientRecord(id, data) {
+    const db = getNeonDb();
+    const rows = await db.update(schema.surgeryPatientRecords).set(data as never).where(eq(schema.surgeryPatientRecords.recordId, id)).returning();
+    if (!rows[0]) throw new Error("PatientRecord not found");
+    return rows[0] as unknown as SurgeryPatientRecord;
+  },
+  async deletePatientRecord(id) {
+    const db = getNeonDb();
+    await db.delete(schema.surgeryPatientRecords).where(eq(schema.surgeryPatientRecords.recordId, id));
+  },
 
   // ── Admin ──────────────────────────────────────────────────────
   async deleteResidentAllData(residentId) {

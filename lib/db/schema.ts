@@ -4,9 +4,12 @@ export const residents = pgTable("residents", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
-  role: text("role").notNull(),
+  role: text("role").notNull().default("resident"),
+  yearOfTraining: integer("year_of_training").notNull().default(1),
+  trainingStartYear: integer("training_start_year").notNull().default(0),
   annualLeaveTotal: integer("annual_leave_total").notNull().default(15),
   annualLeaveUsed: integer("annual_leave_used").notNull().default(0),
+  leaveResetYear: integer("leave_reset_year").notNull().default(0),
 });
 
 export const dailyLogs = pgTable("daily_logs", {
@@ -55,6 +58,7 @@ export const researches = pgTable("researches", {
   resId: text("res_id").primaryKey(),
   residentId: text("resident_id").notNull().references(() => residents.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
+  paperType: text("paper_type").notNull().default("Clinical"),
   status: text("status").notNull(),
   progressPct: integer("progress_pct").notNull().default(0),
   currentStage: text("current_stage").notNull(),
@@ -95,6 +99,8 @@ export const feedbacks = pgTable("feedbacks", {
   comment: text("comment").notNull(),
   score: integer("score").notNull(),
   createdAt: text("created_at").notNull(),
+  confirmedByResident: boolean("confirmed_by_resident").notNull().default(false),
+  confirmedAt: text("confirmed_at"),
 });
 
 export const monthlyEvaluations = pgTable("monthly_evaluations", {
@@ -121,4 +127,24 @@ export const driveFiles = pgTable("drive_files", {
   fileName: text("file_name").notNull(),
   driveUrl: text("drive_url").notNull(),
   uploadedAt: text("uploaded_at").notNull(),
+});
+
+export const surgeryPatientRecords = pgTable("surgery_patient_records", {
+  recordId: text("record_id").primaryKey(),
+  residentId: text("resident_id").notNull().references(() => residents.id, { onDelete: "cascade" }),
+  yearOfTraining: integer("year_of_training").notNull(),
+  trainingHospital: text("training_hospital").notNull(),
+  patientRecordNumber: text("patient_record_number").notNull(),
+  patientName: text("patient_name").notNull(),
+  surgeryDate: text("surgery_date").notNull(),
+  age: integer("age").notNull(),
+  sex: text("sex").notNull(),
+  icdCode: text("icd_code").notNull(),
+  ediCode: text("edi_code").notNull(),
+  surgeonName: text("surgeon_name").notNull(),
+  surgeonLicenseNo: text("surgeon_license_no").notNull(),
+  assistantName: text("assistant_name").notNull(),
+  assistantLicenseNo: text("assistant_license_no").notNull(),
+  notes: text("notes"),
+  createdAt: text("created_at").notNull(),
 });
