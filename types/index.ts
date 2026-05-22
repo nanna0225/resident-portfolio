@@ -1,4 +1,4 @@
-export type Role = "resident" | "professor";
+export type Role = "resident" | "professor" | "admin";
 export type DutyType = "Day" | "Night" | "On-call" | "Off";
 export type FeedbackStatus = "pending" | "reviewed";
 export type ApprovalStatus = "pending" | "approved" | "rejected";
@@ -25,8 +25,11 @@ export interface Resident {
   name: string;
   email: string;
   role: Role;
+  yearOfTraining: number; // 1~4 for residents, 0 for professor/admin
+  trainingStartYear: number; // e.g. 2023 (year they started residency)
   annualLeaveTotal: number;
   annualLeaveUsed: number;
+  leaveResetYear: number; // the year the leave was last reset (March reset logic)
 }
 
 export interface DailyLog {
@@ -71,10 +74,13 @@ export interface Procedure {
   feedbackStatus: FeedbackStatus;
 }
 
+export type PaperType = "Clinical" | "Case Report" | "Review" | "Basic Science" | "Other";
+
 export interface Research {
   resId: string;
   residentId: string;
   title: string;
+  paperType: PaperType;
   status: "Ongoing" | "Published";
   progressPct: number;
   currentStage: ResearchStage;
@@ -121,6 +127,8 @@ export interface Feedback {
   comment: string;
   score: 1 | 2 | 3 | 4 | 5;
   createdAt: string;
+  confirmedByResident: boolean; // 전공의가 확인했는지 체크
+  confirmedAt?: string;
 }
 
 export interface MonthlyEvaluation {
@@ -149,6 +157,27 @@ export interface DriveFile {
   uploadedAt: string;
 }
 
+// 수술환자기록부 - XLS 양식 기반
+export interface SurgeryPatientRecord {
+  recordId: string;
+  residentId: string;
+  yearOfTraining: number;       // 연차
+  trainingHospital: string;     // 수련병원
+  patientRecordNumber: string;  // 병록번호 (익명화)
+  patientName: string;          // 환자성명 (익명 처리 권장)
+  surgeryDate: string;          // 수술일자
+  age: number;                  // 연령
+  sex: "남" | "여";             // 성별
+  icdCode: string;              // ICD코드
+  ediCode: string;              // EDI코드
+  surgeonName: string;          // 집도의이름
+  surgeonLicenseNo: string;     // 집도의면허번호
+  assistantName: string;        // 조수이름
+  assistantLicenseNo: string;   // 조수면허번호
+  notes?: string;               // 비고
+  createdAt: string;
+}
+
 export interface LogFilters {
   residentId?: string;
   startDate?: string;
@@ -165,6 +194,13 @@ export interface OperationFilters {
   category?: OperationCategory;
 }
 
+export interface PatientRecordFilters {
+  residentId?: string;
+  startDate?: string;
+  endDate?: string;
+  yearOfTraining?: number;
+}
+
 export interface DashboardStats {
   residentId: string;
   logCount: number;
@@ -175,4 +211,5 @@ export interface DashboardStats {
   presentationCount: number;
   pendingFeedback: number;
   annualLeaveRemaining: number;
+  patientRecordCount: number;
 }

@@ -23,6 +23,22 @@ const STAGE_COLOR: Record<string, string> = {
   Published: "bg-emerald-100 text-emerald-700",
 };
 
+const PAPER_TYPE_COLOR: Record<string, string> = {
+  "Clinical":      "bg-blue-100 text-blue-700",
+  "Case Report":   "bg-violet-100 text-violet-700",
+  "Review":        "bg-amber-100 text-amber-700",
+  "Basic Science": "bg-pink-100 text-pink-700",
+  "Other":         "bg-gray-100 text-gray-700",
+};
+
+const PAPER_TYPE_LABEL: Record<string, string> = {
+  "Clinical":      "임상",
+  "Case Report":   "케이스",
+  "Review":        "리뷰",
+  "Basic Science": "기초",
+  "Other":         "기타",
+};
+
 function ResearchCard({ item, residentName }: { item: Research; residentName: string }) {
   return (
     <Card>
@@ -31,8 +47,13 @@ function ResearchCard({ item, residentName }: { item: Research; residentName: st
           <CardTitle className="text-sm leading-snug">{item.title}</CardTitle>
           <FeedbackStatusBadge status={item.feedbackStatus} />
         </div>
-        <div className="flex items-center gap-2 mt-1">
+        <div className="flex items-center gap-2 mt-1 flex-wrap">
           <span className="text-xs text-muted-foreground">{residentName}</span>
+          {item.paperType && (
+            <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${PAPER_TYPE_COLOR[item.paperType] ?? ""}`}>
+              {PAPER_TYPE_LABEL[item.paperType] ?? item.paperType}
+            </span>
+          )}
           <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${STAGE_COLOR[item.currentStage] ?? ""}`}>
             {item.currentStage}
           </span>

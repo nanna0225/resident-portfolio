@@ -13,8 +13,10 @@ import type {
   Feedback,
   MonthlyEvaluation,
   DriveFile,
+  SurgeryPatientRecord,
   LogFilters,
   OperationFilters,
+  PatientRecordFilters,
   DashboardStats,
 } from "@/types";
 
@@ -36,6 +38,27 @@ export const neonAdapter: SheetsAdapter = {
     const db = getNeonDb();
     const rows = await db.select().from(schema.residents).where(eq(schema.residents.id, id));
     return (rows[0] as unknown as Resident) ?? null;
+  },
+  async getResidentByEmail(email) {
+    const db = getNeonDb();
+    const rows = await db.select().from(schema.residents).where(eq(schema.residents.email, email));
+    return (rows[0] as unknown as Resident) ?? null;
+  },
+  async createResident(data) {
+    const db = getNeonDb();
+    const resident = { ...data, id: `res-${uid()}` };
+    await db.insert(schema.residents).values(resident as never);
+    return resident as unknown as Resident;
+  },
+  async updateResident(id, data) {
+    const db = getNeonDb();
+    const rows = await db.update(schema.residents).set(data as never).where(eq(schema.residents.id, id)).returning();
+    if (!rows[0]) throw new Error("Resident not found");
+    return rows[0] as unknown as Resident;
+  },
+  async deleteResident(id) {
+    const db = getNeonDb();
+    await db.delete(schema.residents).where(eq(schema.residents.id, id));
   },
 
   // ── Daily Logs ─────────────────────────────────────────────────
@@ -292,6 +315,35 @@ export const neonAdapter: SheetsAdapter = {
     await db.delete(schema.driveFiles).where(eq(schema.driveFiles.fileId, id));
   },
 
+  // ── Surgery Patient Records ────────────────────────────────────
+  async getPatientRecords(_filters?: PatientRecordFilters) {
+    // DB schema 확장 전까지 빈 배열 반환 (mock 모드 사용 권장)
+    return [] as SurgeryPatientRecord[];
+  },
+  async getPatientRecordById(_id) { return null; },
+  async createPatientRecord(data) {
+    return { ...data, recordId: `spr-${uid()}`, createdAt: now() } as SurgeryPatientRecord;
+  },
+  async updatePatientRecord(_id, _data) { throw new Error("Not implemented in neonAdapter"); },
+  async deletePatientRecord(_id) {},
+
+  // ── Admin ──────────────────────────────────────────────────────
+  async deleteResidentAllData(residentId) {
+    const db = getNeonDb();
+    await Promise.all([
+      db.delete(schema.dailyLogs).where(eq(schema.dailyLogs.residentId, residentId)),
+      db.delete(schema.operations).where(eq(schema.operations.residentId, residentId)),
+      db.delete(schema.procedures).where(eq(schema.procedures.residentId, residentId)),
+      db.delete(schema.researches).where(eq(schema.researches.residentId, residentId)),
+      db.delete(schema.presentations).where(eq(schema.presentations.residentId, residentId)),
+      db.delete(schema.vacations).where(eq(schema.vacations.residentId, residentId)),
+      db.delete(schema.feedbacks).where(eq(schema.feedbacks.residentId, residentId)),
+      db.delete(schema.monthlyEvaluations).where(eq(schema.monthlyEvaluations.residentId, residentId)),
+      db.delete(schema.driveFiles).where(eq(schema.driveFiles.residentId, residentId)),
+      db.delete(schema.residents).where(eq(schema.residents.id, residentId)),
+    ]);
+  },
+
   // ── Dashboard Stats ────────────────────────────────────────────
   async getDashboardStats(residentId?: string) {
     const db = getNeonDb();
@@ -326,6 +378,7 @@ export const neonAdapter: SheetsAdapter = {
           presentationCount: pres.length,
           pendingFeedback,
           annualLeaveRemaining: r.annualLeaveTotal - r.annualLeaveUsed,
+          patientRecordCount: 0,
         } as DashboardStats;
       })
     );

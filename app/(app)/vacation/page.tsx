@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, CalendarDays } from "lucide-react";
+import { Plus, CalendarDays, RefreshCw, Info } from "lucide-react";
 import { db } from "@/lib/googleSheets";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -44,6 +44,15 @@ export default async function VacationPage() {
           </Button>
         }
       />
+
+      {/* 휴가 갱신 안내 */}
+      <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 mb-4 flex gap-2 text-xs text-blue-800">
+        <Info className="h-4 w-4 shrink-0 mt-0.5 text-blue-500" />
+        <div>
+          <span className="font-medium">휴가 갱신 정책</span>
+          <p className="mt-0.5">연차 휴가는 <strong>매년 3월 1일</strong> 자동 갱신됩니다. 발표·학회참석·논문 기록은 <strong>레지던트 4년</strong> 기간 동안 유지됩니다.</p>
+        </div>
+      </div>
 
       {/* Leave balance summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">

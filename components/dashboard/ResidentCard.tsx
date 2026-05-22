@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, Stethoscope, FlaskConical, Presentation, CalendarOff, MessageSquare } from "lucide-react";
+import { BookOpen, Stethoscope, FlaskConical, Presentation, CalendarOff, MessageSquare, ClipboardList } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,12 @@ export function ResidentCard({ resident, stats, isProfessor }: ResidentCardProps
     <Card>
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base">{resident.name}</CardTitle>
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-base">{resident.name}</CardTitle>
+            {resident.yearOfTraining > 0 && (
+              <Badge variant="outline" className="text-xs">{resident.yearOfTraining}년차</Badge>
+            )}
+          </div>
           {stats.pendingFeedback > 0 && (
             <Badge variant="warning">{stats.pendingFeedback}개 피드백 대기</Badge>
           )}
@@ -84,6 +89,12 @@ export function ResidentCard({ resident, stats, isProfessor }: ResidentCardProps
             value={`${stats.pendingFeedback}건`}
             href="/feedback"
             highlight={stats.pendingFeedback > 0}
+          />
+          <StatItem
+            icon={<ClipboardList className="h-4 w-4" />}
+            label="수술환자기록"
+            value={`${stats.patientRecordCount}건`}
+            href="/patient-records"
           />
         </div>
       </CardContent>

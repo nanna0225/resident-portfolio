@@ -3,8 +3,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { FeedbackStatusBadge } from "@/components/shared/StatusBadge";
-import { FeedbackBox } from "@/components/shared/FeedbackBox";
+import { FeedbackConfirmButton } from "@/components/shared/FeedbackConfirmButton";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { Star } from "lucide-react";
 import type { MonthlyEvaluation } from "@/types";
@@ -44,9 +43,6 @@ export default async function FeedbackPage() {
     db.getMonthlyEvaluations(),
   ]);
 
-  const residentUsers = residents.filter((r) => r.role === "resident");
-  const pendingItems = allFeedbacks.filter((f) => f.targetType !== "monthly");
-
   return (
     <div>
       <PageHeader
@@ -68,12 +64,19 @@ export default async function FeedbackPage() {
               allFeedbacks.map((fb) => {
                 const resident = residents.find((r) => r.id === fb.residentId);
                 return (
-                  <Card key={fb.feedbackId}>
+                  <Card key={fb.feedbackId} className={fb.confirmedByResident ? "opacity-75" : undefined}>
                     <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="capitalize">{fb.targetType.replace("_", " ")}</Badge>
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant="outline" className="capitalize text-xs">
+                            {fb.targetType.replace("_", " ")}
+                          </Badge>
                           <span className="text-xs text-muted-foreground">{resident?.name}</span>
+                          {fb.confirmedByResident && (
+                            <Badge variant="secondary" className="text-xs bg-green-100 text-green-700 border-green-200">
+                              ✓ 확인함
+                            </Badge>
+                          )}
                         </div>
                         <div className="flex items-center gap-1">
                           {[1, 2, 3, 4, 5].map((n) => (
@@ -84,9 +87,22 @@ export default async function FeedbackPage() {
                     </CardHeader>
                     <CardContent className="pb-3">
                       <p className="text-sm">{fb.comment}</p>
-                      <p className="text-xs text-muted-foreground mt-2">
-                        {fb.professorName} · {formatDateTime(fb.createdAt)}
-                      </p>
+                      <div className="flex items-center justify-between mt-3">
+                        <p className="text-xs text-muted-foreground">
+                          {fb.professorName} · {formatDateTime(fb.createdAt)}
+                          {fb.confirmedAt && (
+                            <span className="ml-2 text-green-600">
+                              · 확인: {formatDateTime(fb.confirmedAt)}
+                            </span>
+                          )}
+                        </p>
+                        {/* 전공의 확인 체크박스 */}
+                        {!fb.confirmedByResident && (
+                          <FeedbackConfirmButton
+                            feedbackId={fb.feedbackId}
+                          />
+                        )}
+                      </div>
                     </CardContent>
                   </Card>
                 );

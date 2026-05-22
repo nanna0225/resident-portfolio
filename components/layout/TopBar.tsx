@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, BookOpen, Stethoscope, FlaskConical,
   Presentation, CalendarOff, MessageSquare, FolderOpen,
+  ClipboardList,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ const SIDE_NAV = [
   { href: "/dashboard", label: "대시보드", icon: LayoutDashboard },
   { href: "/daily-log", label: "일일 로그", icon: BookOpen },
   { href: "/operations", label: "수술/시술", icon: Stethoscope },
+  { href: "/patient-records", label: "수술환자기록부", icon: ClipboardList },
   { href: "/research", label: "연구", icon: FlaskConical },
   { href: "/presentations", label: "발표", icon: Presentation },
   { href: "/vacation", label: "휴가", icon: CalendarOff },
@@ -34,18 +36,23 @@ export function SideNav() {
           key={href}
           href={href}
           className={cn(
-            "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+            "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors",
             pathname.startsWith(href) && pathname !== "/"
               ? "bg-primary/10 text-primary font-medium"
               : "text-muted-foreground hover:bg-accent hover:text-foreground"
           )}
         >
-          <Icon className="h-4 w-4" />
+          <Icon className="h-4 w-4 shrink-0" />
           {label}
         </Link>
       ))}
-      <div className="mt-auto">
-        <Button variant="ghost" size="sm" className="w-full justify-start text-muted-foreground" onClick={() => signOut()}>
+      <div className="mt-auto pt-4 border-t">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start text-muted-foreground"
+          onClick={() => signOut()}
+        >
           로그아웃
         </Button>
       </div>

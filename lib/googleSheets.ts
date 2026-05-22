@@ -10,10 +10,13 @@ import type {
   Feedback,
   MonthlyEvaluation,
   DriveFile,
+  SurgeryPatientRecord,
   LogFilters,
   OperationFilters,
+  PatientRecordFilters,
   DashboardStats,
   FeedbackStatus,
+  Role,
 } from "@/types";
 import {
   RESIDENTS,
@@ -26,6 +29,7 @@ import {
   FEEDBACKS,
   MONTHLY_EVALUATIONS,
   DRIVE_FILES,
+  SURGERY_PATIENT_RECORDS,
 } from "@/lib/seed";
 
 // ── In-memory store (Mock mode) ─────────────────────────────────
@@ -39,6 +43,7 @@ let vacations = [...VACATIONS];
 let feedbacks = [...FEEDBACKS];
 let monthlyEvals = [...MONTHLY_EVALUATIONS];
 let driveFiles = [...DRIVE_FILES];
+let patientRecords = [...SURGERY_PATIENT_RECORDS];
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -48,12 +53,32 @@ function now() {
   return new Date().toISOString();
 }
 
+// 휴가: 매년 3월 자동 갱신 체크
+function checkAndResetLeave(resident: Resident): Resident {
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth() + 1; // 1-indexed
+  // 3월 이후이고, leaveResetYear가 현재 연도보다 이전이면 갱신
+  if (currentMonth >= 3 && resident.leaveResetYear < currentYear && resident.role === "resident") {
+    return {
+      ...resident,
+      annualLeaveUsed: 0,
+      leaveResetYear: currentYear,
+    };
+  }
+  return resident;
+}
+
 // ── Adapter interface ────────────────────────────────────────────
 
 export interface SheetsAdapter {
   // Residents
   getResidents(): Promise<Resident[]>;
   getResidentById(id: string): Promise<Resident | null>;
+  getResidentByEmail(email: string): Promise<Resident | null>;
+  createResident(data: Omit<Resident, "id">): Promise<Resident>;
+  updateResident(id: string, data: Partial<Resident>): Promise<Resident>;
+  deleteResident(id: string): Promise<void>;
 
   // Daily Logs
   getDailyLogs(filters?: LogFilters): Promise<DailyLog[]>;
@@ -108,8 +133,18 @@ export interface SheetsAdapter {
   createDriveFile(data: Omit<DriveFile, "fileId" | "uploadedAt">): Promise<DriveFile>;
   deleteDriveFile(id: string): Promise<void>;
 
+  // Surgery Patient Records (수술환자기록부)
+  getPatientRecords(filters?: PatientRecordFilters): Promise<SurgeryPatientRecord[]>;
+  getPatientRecordById(id: string): Promise<SurgeryPatientRecord | null>;
+  createPatientRecord(data: Omit<SurgeryPatientRecord, "recordId" | "createdAt">): Promise<SurgeryPatientRecord>;
+  updatePatientRecord(id: string, data: Partial<SurgeryPatientRecord>): Promise<SurgeryPatientRecord>;
+  deletePatientRecord(id: string): Promise<void>;
+
   // Dashboard
   getDashboardStats(residentId?: string): Promise<DashboardStats[]>;
+
+  // Admin: delete all data for a resident
+  deleteResidentAllData(residentId: string): Promise<void>;
 }
 
 // ── Mock Adapter ─────────────────────────────────────────────────
@@ -140,8 +175,31 @@ function applyOpFilters(ops: Operation[], f?: OperationFilters): Operation[] {
 
 const mockAdapter: SheetsAdapter = {
   // Residents
-  async getResidents() { return [...residents]; },
-  async getResidentById(id) { return residents.find((r) => r.id === id) ?? null; },
+  async getResidents() {
+    return residents.map(checkAndResetLeave);
+  },
+  async getResidentById(id) {
+    const r = residents.find((r) => r.id === id) ?? null;
+    return r ? checkAndResetLeave(r) : null;
+  },
+  async getResidentByEmail(email) {
+    const r = residents.find((r) => r.email === email) ?? null;
+    return r ? checkAndResetLeave(r) : null;
+  },
+  async createResident(data) {
+    const resident: Resident = { ...data, id: `res-${uid()}` };
+    residents.push(resident);
+    return resident;
+  },
+  async updateResident(id, data) {
+    const idx = residents.findIndex((r) => r.id === id);
+    if (idx === -1) throw new Error("Resident not found");
+    residents[idx] = { ...residents[idx], ...data };
+    return residents[idx];
+  },
+  async deleteResident(id) {
+    residents = residents.filter((r) => r.id !== id);
+  },
 
   // Daily Logs
   async getDailyLogs(filters) {
@@ -276,7 +334,6 @@ const mockAdapter: SheetsAdapter = {
   async createFeedback(data) {
     const fb: Feedback = { ...data, feedbackId: `fb-${uid()}`, createdAt: now() };
     feedbacks.push(fb);
-    // Mark the target as reviewed
     const updateStatus = (list: { feedbackStatus: FeedbackStatus }[], idField: string, id: string) => {
       const item = list.find((i: Record<string, unknown> & { feedbackStatus: FeedbackStatus }) => (i as Record<string, unknown>)[idField] === id);
       if (item) item.feedbackStatus = "reviewed";
@@ -325,11 +382,39 @@ const mockAdapter: SheetsAdapter = {
     driveFiles = driveFiles.filter((f) => f.fileId !== id);
   },
 
+  // Surgery Patient Records
+  async getPatientRecords(filters) {
+    let list = [...patientRecords];
+    if (filters?.residentId) list = list.filter((r) => r.residentId === filters.residentId);
+    if (filters?.startDate) list = list.filter((r) => r.surgeryDate >= filters.startDate!);
+    if (filters?.endDate) list = list.filter((r) => r.surgeryDate <= filters.endDate!);
+    if (filters?.yearOfTraining) list = list.filter((r) => r.yearOfTraining === filters.yearOfTraining);
+    return list.sort((a, b) => b.surgeryDate.localeCompare(a.surgeryDate));
+  },
+  async getPatientRecordById(id) {
+    return patientRecords.find((r) => r.recordId === id) ?? null;
+  },
+  async createPatientRecord(data) {
+    const record: SurgeryPatientRecord = { ...data, recordId: `spr-${uid()}`, createdAt: now() };
+    patientRecords.push(record);
+    return record;
+  },
+  async updatePatientRecord(id, data) {
+    const idx = patientRecords.findIndex((r) => r.recordId === id);
+    if (idx === -1) throw new Error("PatientRecord not found");
+    patientRecords[idx] = { ...patientRecords[idx], ...data };
+    return patientRecords[idx];
+  },
+  async deletePatientRecord(id) {
+    patientRecords = patientRecords.filter((r) => r.recordId !== id);
+  },
+
   // Dashboard Stats
   async getDashboardStats(residentId) {
+    const allResidents = residents.map(checkAndResetLeave);
     const targetResidents = residentId
-      ? residents.filter((r) => r.id === residentId && r.role === "resident")
-      : residents.filter((r) => r.role === "resident");
+      ? allResidents.filter((r) => r.id === residentId && r.role === "resident")
+      : allResidents.filter((r) => r.role === "resident");
 
     return targetResidents.map((r): DashboardStats => {
       const pendingFeedback = [
@@ -350,14 +435,26 @@ const mockAdapter: SheetsAdapter = {
         presentationCount: presentations.filter((p) => p.residentId === r.id).length,
         pendingFeedback,
         annualLeaveRemaining: r.annualLeaveTotal - r.annualLeaveUsed,
+        patientRecordCount: patientRecords.filter((pr) => pr.residentId === r.id).length,
       };
     });
   },
-};
 
-// ── Real Sheets Adapter (skeleton) ───────────────────────────────
-// Replace mockAdapter with realAdapter when GOOGLE_SHEETS_ID is set.
-// All function signatures remain identical.
+  // Admin: delete all data for a resident
+  async deleteResidentAllData(residentId) {
+    dailyLogs = dailyLogs.filter((l) => l.residentId !== residentId);
+    operations = operations.filter((o) => o.residentId !== residentId);
+    procedures = procedures.filter((p) => p.residentId !== residentId);
+    researches = researches.filter((r) => r.residentId !== residentId);
+    presentations = presentations.filter((p) => p.residentId !== residentId);
+    vacations = vacations.filter((v) => v.residentId !== residentId);
+    feedbacks = feedbacks.filter((f) => f.residentId !== residentId);
+    monthlyEvals = monthlyEvals.filter((e) => e.residentId !== residentId);
+    driveFiles = driveFiles.filter((f) => f.residentId !== residentId);
+    patientRecords = patientRecords.filter((r) => r.residentId !== residentId);
+    residents = residents.filter((r) => r.id !== residentId);
+  },
+};
 
 // ── Export ────────────────────────────────────────────────────────
 
