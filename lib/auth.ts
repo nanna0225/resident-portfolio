@@ -12,6 +12,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
+    authorized({ auth }) {
+      // 세션 없으면 /login으로 리다이렉트
+      return !!auth;
+    },
     async signIn({ user }) {
       const allowedEmails = (process.env.ALLOWED_EMAILS ?? "").split(",").map((e) => e.trim());
       const useMock = process.env.NEXT_PUBLIC_USE_MOCK === "true";
